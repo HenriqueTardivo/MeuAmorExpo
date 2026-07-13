@@ -1,98 +1,129 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { AddItemSheet, type AddKind } from '@/components/add-item-sheet';
+import { TaskRow } from '@/components/task-row';
+import { Card, Screen, Text } from '@/components/ui';
+import { daysLabel, daysUntil, formatDatePtBr } from '@/lib/countdown';
+import { useAppStore } from '@/store/useAppStore';
+import { colors, radius, spacing } from '@/theme';
 
 export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+  const router = useRouter();
+  const userName = useAppStore((s) => s.userName);
+  const tasks = useAppStore((s) => s.tasks);
+  const dates = useAppStore((s) => s.dates);
+  const [sheet, setSheet] = useState<AddKind>(null);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const nextDate = useMemo(() => {
+    return [...dates]
+      .map((d) => ({ ...d, days: daysUntil(new Date(d.date)) }))
+      .sort((a, b) => a.days - b.days)[0];
+  }, [dates]);
+
+  const todayTasks = tasks.filter((t) => !t.done).slice(0, 3);
+
+  return (
+    <Screen padded={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text variant="muted">Olá, {userName}</Text>
+          <Text variant="title">Aqui está o resumo de vocês dois</Text>
+        </View>
+
+        {nextDate ? (
+          <Card style={styles.nextDate}>
+            <Text variant="label" color={colors.white}>
+              Próxima data importante
+            </Text>
+            <Text variant="heading" color={colors.white}>
+              {nextDate.title}
+            </Text>
+            <View style={styles.nextDateFooter}>
+              <Ionicons name="calendar-outline" size={16} color={colors.white} />
+              <Text variant="body" color={colors.white}>
+                {formatDatePtBr(new Date(nextDate.date))} ·{' '}
+                {daysLabel(nextDate.days)} restantes
+              </Text>
+            </View>
+          </Card>
+        ) : null}
+
+        <View style={styles.quickActions}>
+          <Pressable style={styles.quickBtn} onPress={() => setSheet('task')}>
+            <Ionicons name="add" size={20} color={colors.primary} />
+            <Text variant="subtitle" color={colors.primary}>
+              Tarefa
+            </Text>
+          </Pressable>
+          <Pressable style={styles.quickBtn} onPress={() => setSheet('date')}>
+            <Ionicons name="add" size={20} color={colors.primary} />
+            <Text variant="subtitle" color={colors.primary}>
+              Data
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <Text variant="heading">Tarefas de hoje</Text>
+          <Pressable onPress={() => router.push('/(tabs)/tasks')}>
+            <Text variant="label" color={colors.primary}>
+              Ver todas
+            </Text>
+          </Pressable>
+        </View>
+
+        <Card>
+          {todayTasks.length === 0 ? (
+            <Text variant="muted">Nenhuma tarefa pendente. 🎉</Text>
+          ) : (
+            todayTasks.map((task, i) => (
+              <View key={task.id}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <TaskRow task={task} />
+              </View>
+            ))
+          )}
+        </Card>
+      </ScrollView>
+
+      <AddItemSheet kind={sheet} onClose={() => setSheet(null)} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
+  content: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.lg,
+  },
+  header: { gap: spacing.xs },
+  nextDate: { backgroundColor: colors.primary, gap: spacing.sm },
+  nextDateFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  quickActions: { flexDirection: 'row', gap: spacing.md },
+  quickBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
 });
